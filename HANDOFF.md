@@ -3,9 +3,20 @@
 > 本文件是本项目**唯一需要每次会话维护的活跃交接/计划文档**（已合并原 task_plan.md / findings.md / progress.md / HANDOFF.md 四个增长型文件）。
 > 长期蒸馏知识看 `.workbuddy/memory/MEMORY.md`；逐日会话历史看 `.workbuddy/memory/YYYY-MM-DD.md`；架构与数据安全看 `AGENTS.md`（会被 IDE 自动注入）；静态项目说明看 `docs/codex-handoff.md`。更早的完整历史在 git 记录里（`git log` / `git show <commit>:findings.md`）。
 
-## 1. 当前状态（2026-11-28）
+## 1. 当前状态（2026-12-06）
 
-> **交接快照（2026-11-28 18:3x，下一会话从这里开始）**
+> **交接快照（2026-12-06 09:2x，下一会话从这里开始）**
+> - **【最新】2026-12-06「记一笔删掉时间/商户 + 打开 App 闪屏修复」**（用户两点）：① 截图圈出记一笔表单的「时间、商户」要求删除；② 经常刚打开 App 屏幕一直闪动、过一会儿才好，要求排查修复。commit `086f3aa`（已推送 origin/main，dist 已重建并部署 caddy-local）。
+>   - **① 记一笔表单**：`App.tsx` 删掉 `<details class="entry-more">`（时间/商户两个输入）。行为口径：新记流水 `timeTouched` 恒 false → `occurredAt = toBeijingTransactionTimestamp()`（保存时刻），`merchant` 留空；编辑旧流水时 occurredAt/merchant 原值原样保留（state 未删）。`styles.css` 清掉 `.entry-more*` / `.entry-time-field` 规则（桌面 + ≤520px 两处）。流水页/搜索/详情的时间与商户**展示**不受影响。
+>   - **② 打开闪屏诊断**：headless 探针（注册探针账本 + 种子「月度总预算+日常预算+今日 5 笔超限消费」，装 MutationObserver/animationstart/rAF 采样/100ms 几何快照跑 15s）显示启动 ~0.7s 后 DOM/几何/类名完全静默、无 reload 循环、稳态只剩水波无限动画 → 排除状态抖动，定性为 **iOS 启动窗口的合成层重栅格化**。三个启动期逐帧动画来源，全部移除：
+>     - `index.html` 启动屏 `bootPulse`（background-position 1.1s infinite，每帧真实重绘，恰好在 CPU 最忙的加载窗口整屏显示）→ 改静态骨架屏；
+>     - `.daily-limit-overlay` 的 `daily-limit-fade`（fixed 整屏层 opacity 动画）与 `.daily-limit-card` 的 `daily-limit-pop`（超限日打开时遮罩恰在数据装载帧整屏 mount）→ 改瞬时显示，keyframes 一并删除；
+>     - `.reservoir-wave-a/b` 两条 5s/7.5s 无限水波（已记录的持续重绘源，此前只超限期暂停）→ 波形改静态（路径保留、translateX(0) 静止），`html/body.daily-limit-lock` 的暂停规则随之删除。**视觉变化：蓄水池水面不再流动**（用户如要求恢复再议）。
+>   - **验证**：全仓 typecheck + 74 单测全绿；探针 `verify.mjs` 14 项（启动屏零动画、fade/pop/水波零 animationstart、稳态 `document.getAnimations()` 长度 0、遮罩/警示条/红皮照常、表单无时间商户入口、保存 ¥12.34 成功且流水页出现 12/6/2026 记录）；**负对照**：旧 commit `f7f12e7` worktree 构建同样测得记一笔页 `body.scrollWidth=394`（4px 溢出为**既有现象**，来自右上角同步角标伪元素触区等，非本轮回归，未处理）。
+>   - **发布**：`086f3aa` 先提交再 build，版本号 chunk `index-F1UohxoQ.js`（设置页显示 commit 短 hash `086f3aa`），caddy 原地重建无需 force-recreate，`/api/health` 正常；推送走 `scripts/api-push-main.py`。`api-local` 无改动。**真机待确认**：设置→检查更新拿新版本后，① 记一笔表单确认无时间/商户且保存时间正确；② 连续冷启动几次看「打开一直闪」是否消失（iOS 合成层行为 headless 测不出）。
+> - 探针残留：`/tmp/ledger-open-flicker/`（probe/verify 脚本、final-state.png）；探针测试账本 `flicker-probe-1206@t.local` 留在本地库（含种子流水），无需清理。
+>
+> **交接快照（2026-11-28 18:3x，上一轮）**
 > - **【最新】2026-11-28「报表-趋势增加近12个月平均月支出」**（用户原话）：仍只改 4 个前端源文件（`utils.ts` / `App.tsx` / `styles.css` / `widgets.smoke.test.tsx`），不动数据 / 预算 / 后端。
 >   - `utils.ts` 新增 `averageExpenseTrendCents()`（空序列返回 0）；`App.tsx` 用它算月均日常消费、月均其他支出，**总平均 = 两者相加**（保证明细相加恒等于总额，最多 1 分四舍五入差）。
 >   - `TrendFoldPanel` 新增可选 `monthlyAverage`，只在**总支出面板**显示一块 `.trend-monthly-average`：「近12个月平均月支出 ¥X / = 月均日常消费 ¥Y + 月均其他支出 ¥Z」。消费面板不显示「支出」口径；原先 `.trend-split-note` 里重复的月均文案删掉，避免同屏两处同一数字。实色底、无动画 / 合成层。
@@ -127,7 +138,8 @@
 
 | Commit | 内容 |
 |--------|------|
-| 2026-11-28（hash 见 `git log -1`，最新） | **报表趋势增加近12个月平均月支出**：`averageExpenseTrendCents()` + 总支出面板一块统计「¥X = 月均日常消费 ¥Y + 月均其他支出 ¥Z」，去掉下方重复的月均文案。验证：typecheck + 74 单测 + 浏览器探针 7/7 + 负对照 1 红。纯前端，详见 §1 最新快照。 |
+| 2026-12-06（hash 见 `git log -1`，最新） | **记一笔删除时间/商户入口 + 打开 App 闪屏修复**：删 `entry-more` 折叠块（新记流水时间=保存时刻、商户空，编辑原值保留）；启动屏 bootPulse、超限遮罩 fade/pop、蓄水池两条无限水波全部改静态/瞬时（iOS 启动窗口合成层重栅格化三个来源）。验证：typecheck + 74 单测 + 探针 14 项 + 旧构建负对照（394 溢出为既有现象）。详见 §1 最新快照。 |
+| 2026-11-28（hash 见 `git log -1`） | **报表趋势增加近12个月平均月支出**：`averageExpenseTrendCents()` + 总支出面板一块统计「¥X = 月均日常消费 ¥Y + 月均其他支出 ¥Z」，去掉下方重复的月均文案。验证：typecheck + 74 单测 + 浏览器探针 7/7 + 负对照 1 红。纯前端，详见 §1 快照。 |
 | 2026-11-28 | **趋势图竖直虚线参考线**：新增本机存取 `load/saveTrendReferenceCents()`；报表趋势签一个输入框同时驱动「近12/6年消费趋势」与「近12个月支出趋势」，按日常消费金额画虚线，留空隐藏。验证：typecheck + 72 单测 + 浏览器探针 11/11 + 负对照 5 红。 |
 | 2026-11-27（hash 见 `git log -1`，最新） | **总支出趋势图拆分「日常消费 + 其他支出」**：新增 `splitExpenseTrendByPeriod()` / `otherExpenseCategoryBreakdown()`，总支出柱改双色堆叠（绿=消费、橙=专项/贷款/保险/教育等），选中月列出多出来的分类金额与近12个月月均。验证：typecheck + 69 单测 + 浏览器探针 12/12 + 负对照 2 红。纯前端，详见 §1 最新快照。 |
 | 2026-11-18（hash 见 `git log -1`，最新） | **「今日已花」口径对账修复**：遮罩同时显示「计入日限额的日常支出」「今日全部支出」与差额；各处文案 / InfoTip / 本机通知 / 服务端推送统一标「日常」，不再写「实际消费」。预算算法不动。验证：typecheck + 56 单测 + 负对照 2 红恢复后全绿；云端 11/12 差额 ¥4525 证实根因。详见 §1 最新快照。 |
