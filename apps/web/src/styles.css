@@ -1233,47 +1233,7 @@ input[type="month"],
   font-size: 0.78rem;
 }
 
-.entry-more {
-  border: 1px solid rgba(49, 71, 58, 0.1);
-  border-radius: 0.62rem;
-  background: rgba(255, 255, 255, 0.34);
-}
-
-.entry-more summary {
-  min-height: 2.45rem;
-  display: flex;
-  align-items: center;
-  padding: 0 0.8rem;
-  color: rgba(36, 49, 39, 0.68);
-  font-weight: 900;
-  cursor: pointer;
-}
-
-.entry-more-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
-  padding: 0 0.75rem 0.75rem;
-}
-
-.entry-more-grid label,
-.entry-more-grid input {
-  min-width: 0;
-}
-
-.entry-time-field {
-  overflow: hidden;
-}
-
-.entry-time-field input[type="datetime-local"] {
-  display: block;
-  inline-size: 100%;
-  max-inline-size: 100%;
-  min-inline-size: 0;
-  box-sizing: border-box;
-  -webkit-appearance: none;
-  appearance: none;
-}
+/* .entry-more（时间/商户折叠块）已随入口删除（2026-12-06），样式一并清掉 */
 
 .filters {
   display: grid;
@@ -6382,21 +6342,6 @@ button.insight-card {
     font-size: 1.28rem;
   }
 
-  .entry-more summary {
-    min-height: 2.08rem;
-  }
-
-  .entry-more-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.58rem;
-    padding: 0 0.62rem 0.62rem;
-  }
-
-  .entry-more-grid label,
-  .entry-more-grid label:last-child {
-    grid-column: 1;
-  }
-
   .category-picker {
     gap: 0.3rem;
   }
@@ -6775,24 +6720,10 @@ button.insight-card {
   transition: transform 0.9s cubic-bezier(0.22, 0.9, 0.32, 1);
 }
 
-.reservoir-wave-a {
-  animation: reservoir-wave-a 5s linear infinite;
-}
-
-.reservoir-wave-b {
-  animation: reservoir-wave-b 7.5s linear infinite;
-}
-
-@keyframes reservoir-wave-a {
-  from { transform: translateX(0); }
-  to { transform: translateX(100px); }
-}
-
-@keyframes reservoir-wave-b {
-  from { transform: translateX(0); }
-  to { transform: translateX(80px); }
-}
-
+/* 水波改为静态（2026-12-06）：原 5s/7.5s linear infinite 两条无限动画是已记录的
+   「持续重绘源」（超限遮罩期曾被整体 animation:none 验证过零视觉损失），平时也在
+   每帧推动 iOS 重栅格化预算卡——正是「刚打开 App 一直闪」的常驻来源之一。
+   保留波形路径本身（translateX(0) 静止），水位与观感不变，只是不再流动。 */
 .reservoir-center {
   position: absolute;
   inset: 0;
@@ -8948,14 +8879,7 @@ body.daily-limit-lock {
   body.daily-limit-lock { overflow: clip; }
 }
 
-/* 超限警示期间，预算卡里那两条 5s / 7.5s 的无限水波动画完全被遮罩盖住（或只是红色
-   皮肤下的背景），却会每帧推动 iOS 重栅格化整块合成层。暂停它们，零视觉损失。 */
-html.daily-limit-lock .reservoir-wave-a,
-html.daily-limit-lock .reservoir-wave-b,
-body.daily-limit-over .reservoir-wave-a,
-body.daily-limit-over .reservoir-wave-b {
-  animation: none;
-}
+/* 超限警示期间的旧水波暂停规则已删（2026-12-06）：水波本身已改静态，不再有动画可暂停。 */
 
 .daily-limit-overlay {
   position: fixed;
@@ -8970,19 +8894,10 @@ body.daily-limit-over .reservoir-wave-b {
     linear-gradient(160deg, #8f1d12 0%, #b3271a 55%, #7a140d 100%);
   /* 只在 fixed 层做透明度淡入：不要把 transform 放到 fixed 元素上——iOS Safari 对
      「position:fixed + transform」的含入块处理有已知抖动/错位 bug，会让整块警示画面
-     跟着视觉视口（地址栏收起 / 橡皮筋滚动）一起跳。弹性缩放只作用在内部 .daily-limit-card。 */
-  animation: daily-limit-fade 0.24s ease-out;
-}
-
-@keyframes daily-limit-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-/* 弹性入场放在内部卡片（非 fixed，transform 安全），避免固定层被 transform 拖入抖动 */
-@keyframes daily-limit-pop {
-  from { opacity: 0; transform: scale(0.96); }
-  to { opacity: 1; transform: scale(1); }
+     跟着视觉视口（地址栏收起 / 橡皮筋滚动）一起跳。
+     2026-12-06 连淡入也一并去掉：遮罩总在「刚打开 App」的数据装载帧整屏 mount，
+     fixed 整屏层的逐帧 alpha 合成叠加启动期的重栅格化，正是「打开一直闪」的来源之一。
+     改为瞬时出现，不做任何入场动画（弹性缩放同样下沉到内部卡片的 pop 也删了）。 */
 }
 
 .daily-limit-card {
@@ -8997,8 +8912,8 @@ body.daily-limit-over .reservoir-wave-b {
   background: rgba(52, 7, 4, 0.94);
   border: 1px solid rgba(255, 226, 214, 0.28);
   box-shadow: 0 2rem 5rem rgba(40, 4, 0, 0.5);
-  /* 弹性缩放只在内部卡片上做（非 fixed，transform 安全）；固定遮罩层只淡入，避免 iOS 抖动 */
-  animation: daily-limit-pop 0.3s cubic-bezier(0.18, 0.92, 0.24, 1.08);
+  /* daily-limit-pop 弹性入场已删（2026-12-06）：见 .daily-limit-overlay 注释，
+     启动帧上的任何逐帧动画都是 iOS 重栅格化放大器，警示遮罩直接瞬时呈现。 */
 }
 
 /* body.daily-limit-over 会把全局 h2 染成深红 #8c1616；卡片改成不透明深红实色后，

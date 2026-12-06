@@ -2609,16 +2609,8 @@ function EntryForm({ accounts, categories, transactions, onSave, onSaveCategory,
           <CategoryPicker categories={categories} options={filteredCategories} usageCounts={recentUsageCounts} kind={categoryKind} value={categoryId} onChange={setCategoryId} onCreate={onSaveCategory} />
         )}
         <label className="entry-note-field full">备注<input value={note} onChange={(event) => setNote(event.target.value)} placeholder="补充说明（可选）" enterKeyHint="done" autoComplete="off" /></label>
-        <details className="entry-more full">
-          <summary>时间、商户</summary>
-          <div className="entry-more-grid">
-            <label className="entry-time-field">时间<input value={occurredAt} onChange={(event) => {
-              setOccurredAt(event.target.value);
-              setTimeTouched(true);
-            }} type="datetime-local" /></label>
-            <label>商户<input value={merchant} onChange={(event) => setMerchant(event.target.value)} placeholder="超市、餐厅、客户..." /></label>
-          </div>
-        </details>
+        {/* 时间/商户入口已按用户要求移除（2026-12-06）：新记流水时间一律取保存时刻（timeTouched 恒 false
+            → beijingDatetimeLocalToTimestamp 不参与），商户留空；编辑旧流水时原值原样保留。 */}
         <div className="entry-actions full">
           <button className="primary" disabled={!canSubmit}>{editing ? "保存修改" : "保存记录"}</button>
           {editing && onCancel && <button type="button" className="ghost" onClick={onCancel}><X size={16} />取消编辑</button>}

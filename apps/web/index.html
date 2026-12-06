@@ -121,8 +121,9 @@
         height: 0.82rem;
         border-radius: 999px;
         background: linear-gradient(90deg, rgba(49, 71, 58, 0.18), rgba(214, 178, 94, 0.28), rgba(49, 71, 58, 0.12));
-        background-size: 180% 100%;
-        animation: bootPulse 1.1s ease-in-out infinite;
+        /* 不做 bootPulse 逐帧动画（2026-12-06）：background-position 动画每帧都是真实重绘，
+           启动屏恰好在 CPU 最忙的加载窗口整屏显示，iOS 上表现为「刚打开 App 一直闪」。
+           改成静态骨架屏，零动画零重绘。 */
       }
 
       .boot-line.short {
@@ -160,11 +161,6 @@
       .boot-nav span:first-child {
         background: rgba(255, 255, 255, 0.13);
         color: #fff7df;
-      }
-
-      @keyframes bootPulse {
-        0%, 100% { background-position: 0% 50%; }
-        50% { background-position: 100% 50%; }
       }
 
       @media (min-width: 941px) {
