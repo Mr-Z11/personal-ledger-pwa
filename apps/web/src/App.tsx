@@ -2617,8 +2617,11 @@ function EntryForm({ accounts, categories, transactions, onSave, onSaveCategory,
         }} type="datetime-local" /></label>
         <label>商户<input value={merchant} onChange={(event) => setMerchant(event.target.value)} placeholder="超市、餐厅、客户..." /></label>
         <div className="entry-actions full">
-          <button className="primary" disabled={!canSubmit}>{editing ? "保存修改" : "保存记录"}</button>
-          {editing && onCancel && <button type="button" className="ghost" onClick={onCancel}><X size={16} />取消编辑</button>}
+          {/* 不让 mousedown 抢走输入框焦点：否则 blur 会立刻移除 keyboard-open、
+              底部导航重新浮出并盖住按钮，mouseup/click 被重定向 → submit 不触发。
+              延迟到 submit() 里 blurActiveElement() 再收键盘，click 已完成。 */}
+          <button className="primary" disabled={!canSubmit} onMouseDown={(event) => event.preventDefault()}>{editing ? "保存修改" : "保存记录"}</button>
+          {editing && onCancel && <button type="button" className="ghost" onMouseDown={(event) => event.preventDefault()} onClick={onCancel}><X size={16} />取消编辑</button>}
         </div>
       </form>
     </section>

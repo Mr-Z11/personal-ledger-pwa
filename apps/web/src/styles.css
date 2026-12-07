@@ -1847,11 +1847,10 @@ input[type="month"],
   background: transparent;
 }
 
-/* 浮层里的保存条固定不吸底。主记一笔页的 .entry-actions 是 sticky，
-   且 body.keyboard-open 时会被改成 static——点「保存修改」时输入框失焦、
-   键盘收起，这个 sticky↔static 切换会让按钮瞬间跳位，真实点击的 mouseup
-   落到父容器上，form submit 不触发，表现就是「点保存没反应」。浮层本身
-   已经能滚动，这里不需要吸底。 */
+/* 浮层里的保存条固定不吸底。主记一笔页的 .entry-actions 在移动端也是常驻 static
+   （见下方 @media 注释）：两者都不做 sticky↔static 切换——点保存时输入框失焦、
+   keyboard-open 移除，切换会让按钮瞬间跳位，真实点击的 mouseup 落到父容器上，
+   click 被重定向，form submit 不触发，表现就是「点保存没反应」。 */
 .transaction-edit-sheet .entry-actions {
   position: static;
   bottom: auto;
@@ -6155,8 +6154,18 @@ button.insight-card {
     bottom: calc(9.75rem + max(0.75rem, env(safe-area-inset-bottom)));
   }
 
+  /* 移动端保存条常驻文档流（紧跟商户字段之后，不吸底、不悬浮）：
+     ① 吸底时键盘弹出 + 原生日期工具栏再吃约 90px，保存条会压在时间/商户输入框上，
+        字段看不全、点不到（用户截图反馈「重叠、UI 很差」）；
+     ② keyboard-open 的 static↔sticky 切换会让「键盘开着点保存」必失手——
+        mousedown 先令输入框失焦 → 切换回 sticky、按钮瞬间跳位 → mouseup 落到父容器、
+        click 被重定向、submit 不触发（与 .transaction-edit-sheet 注释同源故障）。
+     常驻 static 两个问题一起消失：字段不遮挡、点击不跳位；代价是键盘开着时保存条
+     在键盘后面，需收起键盘再点（旧版本来就是这样）。 */
   .entry-actions {
-    bottom: calc(5.15rem + max(0.75rem, env(safe-area-inset-bottom)));
+    position: static;
+    bottom: auto;
+    box-shadow: none;
   }
 
   .entry-fab {
@@ -6177,13 +6186,6 @@ button.insight-card {
   body.keyboard-open .save-toast {
     display: none;
   }
-
-  /* .entry-actions 保持常驻 sticky，不做 keyboard-open 的 static↔sticky 切换：
-     切换会让「键盘开着点保存」必失手——mousedown 先令输入框失焦 → keyboard-open
-     移除 → 保存条弹回吸底、按钮瞬间跳位 → mouseup 落到父容器上，click 被重定向，
-     form submit 不触发（表现就是「点保存没反应」）。与 .transaction-edit-sheet
-     .entry-actions 的注释同一故障。键盘开着时吸底条本就在键盘后面，两种定位
-     同样不可见，常驻 sticky 零收益损失且版面不再跳。 */
 
   .entry-form-grid input,
   .entry-form-grid select,
