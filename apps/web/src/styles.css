@@ -1141,6 +1141,21 @@ input[type="month"],
   min-height: 2.32rem;
 }
 
+/* 时间/商户平铺字段（2026-12-07 恢复）：datetime-local 在窄屏会撑破网格列，须锁宽 */
+.entry-time-field {
+  overflow: hidden;
+}
+
+.entry-time-field input[type="datetime-local"] {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 @keyframes amountPreviewPulse {
   0% {
     transform: scale(0.965);
