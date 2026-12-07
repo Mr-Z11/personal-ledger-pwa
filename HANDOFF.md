@@ -3,12 +3,19 @@
 > 本文件是本项目**唯一需要每次会话维护的活跃交接/计划文档**（已合并原 task_plan.md / findings.md / progress.md / HANDOFF.md 四个增长型文件）。
 > 长期蒸馏知识看 `.workbuddy/memory/MEMORY.md`；逐日会话历史看 `.workbuddy/memory/YYYY-MM-DD.md`；架构与数据安全看 `AGENTS.md`（会被 IDE 自动注入）；静态项目说明看 `docs/codex-handoff.md`。更早的完整历史在 git 记录里（`git log` / `git show <commit>:findings.md`）。
 
-## 1. 当前状态（2026-12-06）
+## 1. 当前状态（2026-12-07）
 
-> **交接快照（2026-12-06 09:2x，下一会话从这里开始）**
-> - **【最新】2026-12-06「记一笔删掉时间/商户 + 打开 App 闪屏修复」**（用户两点）：① 截图圈出记一笔表单的「时间、商户」要求删除；② 经常刚打开 App 屏幕一直闪动、过一会儿才好，要求排查修复。commit `086f3aa`（已推送 origin/main，dist 已重建并部署 caddy-local）。
->   - **① 记一笔表单**：`App.tsx` 删掉 `<details class="entry-more">`（时间/商户两个输入）。行为口径：新记流水 `timeTouched` 恒 false → `occurredAt = toBeijingTransactionTimestamp()`（保存时刻），`merchant` 留空；编辑旧流水时 occurredAt/merchant 原值原样保留（state 未删）。`styles.css` 清掉 `.entry-more*` / `.entry-time-field` 规则（桌面 + ≤520px 两处）。流水页/搜索/详情的时间与商户**展示**不受影响。
->   - **② 打开闪屏诊断**：headless 探针（注册探针账本 + 种子「月度总预算+日常预算+今日 5 笔超限消费」，装 MutationObserver/animationstart/rAF 采样/100ms 几何快照跑 15s）显示启动 ~0.7s 后 DOM/几何/类名完全静默、无 reload 循环、稳态只剩水波无限动画 → 排除状态抖动，定性为 **iOS 启动窗口的合成层重栅格化**。三个启动期逐帧动画来源，全部移除：
+> **交接快照（2026-12-07 15:3x，下一会话从这里开始）**
+> - **【最新】2026-12-07「恢复时间/商户字段 + 键盘开着点保存无反应修复」**（用户澄清：12/6 只让删「时间、商户」**折叠标题**，字段本身要保留——`474498c` 恢复 + `0fb2dca` 修回归，均已推送，dist 已重建部署）。
+>   - **① 字段恢复**（`474498c`）：时间(datetime-local) + 商户输入平铺在备注下方，无折叠头。新记时间默认保存时刻、改动即 `timeTouched`；商户可留空；编辑旧流水原值保留。`.entry-time-field` 防溢出样式同步恢复。
+>   - **② 键盘开着点保存无反应**（`0fb2dca`）：恢复字段后表单变高，暴露 `body.keyboard-open .entry-actions { position: static }` 切换的固有故障——mousedown 令输入框失焦 → keyboard-open 移除 → 保存条弹回吸底跳位 103px → mouseup 落到父容器、click 被重定向到 `.shell`、submit 不触发（与 `.transaction-edit-sheet .entry-actions` 注释同源故障）。键盘开着时吸底条本就在键盘后面，切换无收益 → 删除切换规则，常驻 sticky。
+>   - **验证**：typecheck + 74 单测；探针 9/9（字段平铺、键盘开着/关闭点保存均成功、商户「验证商店」入库、时间偏差 2s、无新增溢出）；**负对照**：`b06eb4d`(=086f3aa 代码) worktree 构建 blur 前后按钮纹丝不动（557→557）、新版跳 103px，确认是恢复字段暴露的回归。Playwright 坑复确认：`page.click` 在 keyboard-open 状态会因 mid-click 布局跳位失败，JS dispatchEvent / 逐事件轨迹能看穿。
+>   - **真机待确认**：设置→检查更新拿 `0fb2dca`，① 记一笔表单时间/商户平铺显示且能改时间填商户；② 键盘开着直接点「保存记录」应正常保存。
+> - 探针残留：`/tmp/ledger-open-flicker/`（probe/verify/oldtest 脚本、截图）；探针测试账本 `flicker-probe-1206@t.local` 留在本地库（含种子流水），无需清理。
+>
+> **交接快照（2026-12-06 09:2x，上一轮）**
+> - 12/6 `086f3aa`「记一笔删时间/商户折叠块 + 打开 App 闪屏修复」。①折叠块删除已被 12/7 恢复为平铺字段，闪屏修复仍然有效：
+>   - **打开闪屏诊断**：headless 探针（注册探针账本 + 种子「月度总预算+日常预算+今日 5 笔超限消费」，装 MutationObserver/animationstart/rAF 采样/100ms 几何快照跑 15s）显示启动 ~0.7s 后 DOM/几何/类名完全静默、无 reload 循环、稳态只剩水波无限动画 → 排除状态抖动，定性为 **iOS 启动窗口的合成层重栅格化**。三个启动期逐帧动画来源，全部移除：
 >     - `index.html` 启动屏 `bootPulse`（background-position 1.1s infinite，每帧真实重绘，恰好在 CPU 最忙的加载窗口整屏显示）→ 改静态骨架屏；
 >     - `.daily-limit-overlay` 的 `daily-limit-fade`（fixed 整屏层 opacity 动画）与 `.daily-limit-card` 的 `daily-limit-pop`（超限日打开时遮罩恰在数据装载帧整屏 mount）→ 改瞬时显示，keyframes 一并删除；
 >     - `.reservoir-wave-a/b` 两条 5s/7.5s 无限水波（已记录的持续重绘源，此前只超限期暂停）→ 波形改静态（路径保留、translateX(0) 静止），`html/body.daily-limit-lock` 的暂停规则随之删除。**视觉变化：蓄水池水面不再流动**（用户如要求恢复再议）。
@@ -138,7 +145,8 @@
 
 | Commit | 内容 |
 |--------|------|
-| 2026-12-06（hash 见 `git log -1`，最新） | **记一笔删除时间/商户入口 + 打开 App 闪屏修复**：删 `entry-more` 折叠块（新记流水时间=保存时刻、商户空，编辑原值保留）；启动屏 bootPulse、超限遮罩 fade/pop、蓄水池两条无限水波全部改静态/瞬时（iOS 启动窗口合成层重栅格化三个来源）。验证：typecheck + 74 单测 + 探针 14 项 + 旧构建负对照（394 溢出为既有现象）。详见 §1 最新快照。 |
+| 2026-12-07 `0fb2dca` | **恢复时间/商户平铺字段（`474498c`）+ 修「键盘开着点保存无反应」**：删 keyboard-open 的 entry-actions static↔sticky 切换（mousedown 失焦 → 保存条弹回吸底跳位 → click 重定向，submit 不触发），常驻 sticky。验证：typecheck + 74 单测 + 探针 9/9 + 旧构建负对照（blur 前后按钮 557→557 不动 vs 新版跳 103px）。详见 §1 最新快照。 |
+| 2026-12-06 `086f3aa` | **记一笔删除时间/商户入口 + 打开 App 闪屏修复**：删 `entry-more` 折叠块（新记流水时间=保存时刻、商户空，编辑原值保留；**12/7 按用户澄清恢复为平铺字段**）；启动屏 bootPulse、超限遮罩 fade/pop、蓄水池两条无限水波全部改静态/瞬时（iOS 启动窗口合成层重栅格化三个来源）。验证：typecheck + 74 单测 + 探针 14 项 + 旧构建负对照（394 溢出为既有现象）。详见 §1 上一轮快照。 |
 | 2026-11-28（hash 见 `git log -1`） | **报表趋势增加近12个月平均月支出**：`averageExpenseTrendCents()` + 总支出面板一块统计「¥X = 月均日常消费 ¥Y + 月均其他支出 ¥Z」，去掉下方重复的月均文案。验证：typecheck + 74 单测 + 浏览器探针 7/7 + 负对照 1 红。纯前端，详见 §1 快照。 |
 | 2026-11-28 | **趋势图竖直虚线参考线**：新增本机存取 `load/saveTrendReferenceCents()`；报表趋势签一个输入框同时驱动「近12/6年消费趋势」与「近12个月支出趋势」，按日常消费金额画虚线，留空隐藏。验证：typecheck + 72 单测 + 浏览器探针 11/11 + 负对照 5 红。 |
 | 2026-11-27（hash 见 `git log -1`，最新） | **总支出趋势图拆分「日常消费 + 其他支出」**：新增 `splitExpenseTrendByPeriod()` / `otherExpenseCategoryBreakdown()`，总支出柱改双色堆叠（绿=消费、橙=专项/贷款/保险/教育等），选中月列出多出来的分类金额与近12个月月均。验证：typecheck + 69 单测 + 浏览器探针 12/12 + 负对照 2 红。纯前端，详见 §1 最新快照。 |
