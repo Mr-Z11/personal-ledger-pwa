@@ -150,6 +150,7 @@
 
 | Commit | 内容 |
 |--------|------|
+| 2026-12-07 `0226d85` | **保存条遮挡字段修复**：移动端 `.entry-actions` 常驻 static（不吸底，消除对时间/商户的遮挡）+ 保存/取消按钮 `onMouseDown` preventDefault（防止 blur 后导航浮出截走 click；收键盘延迟到 submit 内）。验证：typecheck + 74 单测 + 探针 9/9 + 负对照（无 preventDefault 时 `click → DIV.shell` 失败）。详见 §1 最新快照。 |
 | 2026-12-07 `0fb2dca` | **恢复时间/商户平铺字段（`474498c`）+ 修「键盘开着点保存无反应」**：删 keyboard-open 的 entry-actions static↔sticky 切换（mousedown 失焦 → 保存条弹回吸底跳位 → click 重定向，submit 不触发），常驻 sticky。验证：typecheck + 74 单测 + 探针 9/9 + 旧构建负对照（blur 前后按钮 557→557 不动 vs 新版跳 103px）。详见 §1 最新快照。 |
 | 2026-12-06 `086f3aa` | **记一笔删除时间/商户入口 + 打开 App 闪屏修复**：删 `entry-more` 折叠块（新记流水时间=保存时刻、商户空，编辑原值保留；**12/7 按用户澄清恢复为平铺字段**）；启动屏 bootPulse、超限遮罩 fade/pop、蓄水池两条无限水波全部改静态/瞬时（iOS 启动窗口合成层重栅格化三个来源）。验证：typecheck + 74 单测 + 探针 14 项 + 旧构建负对照（394 溢出为既有现象）。详见 §1 上一轮快照。 |
 | 2026-11-28（hash 见 `git log -1`） | **报表趋势增加近12个月平均月支出**：`averageExpenseTrendCents()` + 总支出面板一块统计「¥X = 月均日常消费 ¥Y + 月均其他支出 ¥Z」，去掉下方重复的月均文案。验证：typecheck + 74 单测 + 浏览器探针 7/7 + 负对照 1 红。纯前端，详见 §1 快照。 |
