@@ -5,8 +5,13 @@
 
 ## 1. 当前状态（2026-12-07）
 
-> **交接快照（2026-12-07 15:3x，下一会话从这里开始）**
-> - **【最新】2026-12-07「恢复时间/商户字段 + 键盘开着点保存无反应修复」**（用户澄清：12/6 只让删「时间、商户」**折叠标题**，字段本身要保留——`474498c` 恢复 + `0fb2dca` 修回归，均已推送，dist 已重建部署）。
+> **交接快照（2026-12-07 18:0x，下一会话从这里开始）**
+> - **【最新】2026-12-07 下午「保存条遮挡字段修复」**（`0226d85`，已推送、dist 重建部署）：用户截图反馈吸底「保存记录」条压在时间/商户输入框上（键盘 + iOS 原生日期工具栏占屏后更明显，UI 重叠很差）。`0fb2dca` 的「常驻 sticky」方案被推翻：
+>   - **布局**：移动端（≤940px）`.entry-actions` 改**常驻 `position:static`**，紧跟商户字段、不吸底不悬浮 → 结构上不可能遮挡；键盘开着时保存条在键盘后面，需收键盘再点（旧版即如此，用户已接受）。
+>   - **点击可靠性**：仅 static 仍不够——mousedown 令输入框失焦 → `keyboard-open` 移除 → 底部导航浮出盖住按钮位置 → `mouseup/click` 被重定向到 `.shell`，submit 不触发（位置不变也会失败！）。修法：保存/取消按钮 `onMouseDown={e => e.preventDefault()}`，焦点保留到 `submit()` 内的 `blurActiveElement()` 再收键盘，此时 click 已完成。
+>   - **验证**：typecheck + 74 单测 + 探针 9/9（布局间距 8px、mousedown/mouseup/click 全落按钮且不跳位、键盘开/关点保存均成功、商户/时间入库正确、无溢出）；**负对照**：未注入 preventDefault 时 `page.click` 复现 `click → DIV.shell` 失败，注入后成功。headless 无原生键盘，数值上复现不出截图重叠，靠结构保证 + 视觉复核（`/tmp/ledger-open-flicker/entry-form-final.png`）。
+>   - **真机待确认**：设置→检查更新拿 `0226d85`；键盘弹起时时间/商户是否完整可见无遮挡；收键盘点保存是否一次成功。
+> - 同日早些（12/7 `474498c` + `0fb2dca`，均已被本轮部分取代）：用户澄清 12/6 只让删「时间、商户」**折叠标题**，字段本身要保留 → `474498c` 恢复平铺；`0fb2dca` 曾删 keyboard-open 的 static↔sticky 切换改常驻 sticky（本轮改常驻 static，但「无 class 切换」原则保留）。
 >   - **① 字段恢复**（`474498c`）：时间(datetime-local) + 商户输入平铺在备注下方，无折叠头。新记时间默认保存时刻、改动即 `timeTouched`；商户可留空；编辑旧流水原值保留。`.entry-time-field` 防溢出样式同步恢复。
 >   - **② 键盘开着点保存无反应**（`0fb2dca`）：恢复字段后表单变高，暴露 `body.keyboard-open .entry-actions { position: static }` 切换的固有故障——mousedown 令输入框失焦 → keyboard-open 移除 → 保存条弹回吸底跳位 103px → mouseup 落到父容器、click 被重定向到 `.shell`、submit 不触发（与 `.transaction-edit-sheet .entry-actions` 注释同源故障）。键盘开着时吸底条本就在键盘后面，切换无收益 → 删除切换规则，常驻 sticky。
 >   - **验证**：typecheck + 74 单测；探针 9/9（字段平铺、键盘开着/关闭点保存均成功、商户「验证商店」入库、时间偏差 2s、无新增溢出）；**负对照**：`b06eb4d`(=086f3aa 代码) worktree 构建 blur 前后按钮纹丝不动（557→557）、新版跳 103px，确认是恢复字段暴露的回归。Playwright 坑复确认：`page.click` 在 keyboard-open 状态会因 mid-click 布局跳位失败，JS dispatchEvent / 逐事件轨迹能看穿。
