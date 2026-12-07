@@ -6178,11 +6178,12 @@ button.insight-card {
     display: none;
   }
 
-  body.keyboard-open .entry-actions {
-    position: static;
-    bottom: auto;
-    box-shadow: none;
-  }
+  /* .entry-actions 保持常驻 sticky，不做 keyboard-open 的 static↔sticky 切换：
+     切换会让「键盘开着点保存」必失手——mousedown 先令输入框失焦 → keyboard-open
+     移除 → 保存条弹回吸底、按钮瞬间跳位 → mouseup 落到父容器上，click 被重定向，
+     form submit 不触发（表现就是「点保存没反应」）。与 .transaction-edit-sheet
+     .entry-actions 的注释同一故障。键盘开着时吸底条本就在键盘后面，两种定位
+     同样不可见，常驻 sticky 零收益损失且版面不再跳。 */
 
   .entry-form-grid input,
   .entry-form-grid select,
