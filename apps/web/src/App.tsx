@@ -3068,8 +3068,12 @@ function TransactionRows({ transactions, accounts, categories, onDelete, onEdit,
         const account = accounts.find((entry) => entry.id === item.accountId);
         const category = categories.find((entry) => entry.id === item.categoryId);
         const sign = item.type === "expense" ? "-" : item.type === "income" ? "+" : "";
-        const title = item.merchant || category?.name || typeLabels[item.type];
-        const meta = `${new Date(item.occurredAt).toLocaleDateString()} · ${account?.name ?? ""}${category ? ` · ${category.name}` : ""}`;
+        // 流水标题：有备注优先显示备注，没有备注显示分类（商户不再占主标题，仍可在详情抽屉查看）
+        const noteText = item.note?.trim() ?? "";
+        const categoryName = category?.name ?? "";
+        const title = noteText || categoryName || typeLabels[item.type];
+        // 主标题已是分类时副标题不再重复分类；有备注时分类放到副标题补充信息
+        const meta = `${new Date(item.occurredAt).toLocaleDateString()} · ${account?.name ?? ""}${noteText && categoryName ? ` · ${categoryName}` : ""}`;
         const interactive = Boolean(onOpen || onLongAction);
         const rowClassName = `${onToggleSelected ? "row selectable" : "row"} ${interactive ? "interactive" : ""} row-type-${item.type}`.trim();
         const rowBody = (
@@ -3136,7 +3140,8 @@ function TransactionRows({ transactions, accounts, categories, onDelete, onEdit,
 
 function transactionTitle(transaction: Transaction, categories: Category[]) {
   const category = categories.find((entry) => entry.id === transaction.categoryId);
-  return transaction.merchant || categoryPath(category, categories) || typeLabels[transaction.type];
+  const note = transaction.note?.trim();
+  return note || categoryPath(category, categories) || typeLabels[transaction.type];
 }
 
 function transactionDateTimeLabel(value: string) {
@@ -6169,7 +6174,7 @@ function Trash({ transactions, accounts, categories, onRestore, onPurge, onClear
             const account = accounts.find((entry) => entry.id === item.accountId);
             const category = categories.find((entry) => entry.id === item.categoryId);
             const sign = item.type === "expense" ? "-" : item.type === "income" ? "+" : "";
-            const title = item.merchant || category?.name || typeLabels[item.type];
+            const title = item.note?.trim() || category?.name || typeLabels[item.type];
             const deletedLabel = item.deletedAt
               ? new Date(item.deletedAt).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
               : "";

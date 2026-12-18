@@ -5,7 +5,12 @@
 
 ## 1. 当前状态（2026-12-07）
 
-> **交接快照（2026-12-07 18:0x，下一会话从这里开始）**
+> **交接快照（2026-12-12 20:5x，下一会话从这里开始）**
+> - **【最新】2026-12-12「流水标题：有备注显示备注，无备注显示分类」**（`git log -1`，已提交推送，dist 已按新 commit 干净重建部署到 local 栈）：用户反馈流水里只看到商户名/分类、备注不显示。只改源文件 `apps/web/src/App.tsx` 三处标题逻辑：① 主列表 `TransactionRows`（L3071 起，`note.trim() || categories.name || type`，副标题 meta 仅在有备注时才附分类、避免主标题=分类时重复）；② `transactionTitle()`（L3137，供详情抽屉 + 流水操作弹窗，`note.trim() || categoryPath || type`）；③ 回收站行（L6172，`note.trim() || category.name || type`）。**商户名不再占流水列表主标题**（详情抽屉/编辑页仍有「商户」字段），widgets.tsx 的大额支出分组与搜索明细本就并列商户+备注，未动。
+>   - 验证：typecheck（api+web）+ 74 单测全绿；build 通过（新入口 `index-CYEYy64t.js`，服务端已返回该 chunk）；浏览器探针 `/tmp/ledger-title-verify2.mjs`（local-preview token + IndexedDB 注入 3 条流水：有备注+商户 / 仅商户 / 都空，展开按日折叠读 `.row-main strong`）3/3 符合：备注「给儿子买球鞋」→ 显示备注且副标题带分类；仅商户「京东」→ 显示分类甲、副标题不重复；都空 → 显示分类甲。零 pageerror。
+>   - 发布状态（2026-12-18 收尾）：全仓 typecheck + 测试全绿（web 74 / api 16）；先 commit 再干净重建 dist（版本号 = 新 commit 短 hash，不带 `-dirty`），推送走 `scripts/api-push-main.py`，`/api/health` 正常，`api-local` 无改动未重启。**真机待确认**：iOS「检查更新」拿新版本后流水页标题显示。
+>
+> **交接快照（2026-12-07 18:0x，上一轮）**
 > - **【最新】2026-12-07 下午「保存条遮挡字段修复」**（`0226d85`，已推送、dist 重建部署）：用户截图反馈吸底「保存记录」条压在时间/商户输入框上（键盘 + iOS 原生日期工具栏占屏后更明显，UI 重叠很差）。`0fb2dca` 的「常驻 sticky」方案被推翻：
 >   - **布局**：移动端（≤940px）`.entry-actions` 改**常驻 `position:static`**，紧跟商户字段、不吸底不悬浮 → 结构上不可能遮挡；键盘开着时保存条在键盘后面，需收键盘再点（旧版即如此，用户已接受）。
 >   - **点击可靠性**：仅 static 仍不够——mousedown 令输入框失焦 → `keyboard-open` 移除 → 底部导航浮出盖住按钮位置 → `mouseup/click` 被重定向到 `.shell`，submit 不触发（位置不变也会失败！）。修法：保存/取消按钮 `onMouseDown={e => e.preventDefault()}`，焦点保留到 `submit()` 内的 `blurActiveElement()` 再收键盘，此时 click 已完成。
@@ -286,6 +291,11 @@
 - **一次推送多个 commit 时，blob 校验必须用 `git rev-parse <commit>:<path>`**（2026-11-05）：脚本原用 `git hash-object <path>` 读工作区文件，若同一文件（本例 `HANDOFF.md`）在待推送的多个 commit 里连续修改，工作区已是最终版 → 较早 commit 校验假报「blob 哈希不一致」并中止。已改为按 commit 取 blob SHA，多 commit 推送正常。
 
 ## 6. 当前待办 / 待确认
+
+> **[交接 2026-12-11 21:3x] 风险待决策：手机与本地栈同步已断 4 天+，账本数据单点在手机**
+> - 用户口径：云端 47.74.3.104 失效后，手机同步目标 = 家里 Mac 本地栈，而用户不常开电脑 → 12-08 起账本只存在手机 IndexedDB（服务端 Ledger.updatedAt 停在 2026-12-07 17:56，12-11 当天流水服务端 0 条）。
+> - 用户已确认非 bug 的口径（勿重查）：总览「今日已花（日常）」不含专项/孩子教育/贷款/保险等（`isNonDailyExpenseCategory`），12-11 的「100 vs 65」就是专项所致。
+> - 待用户决策：A 恢复小云端 VPS（唯一拆单点方案）/ B Mac 常开+定时唤醒 / C 维持现状+手机定期导 CSV 兜底。未定前不动代码。
 
 > **[交接 2026-11-28 18:3x] 最高优先：真机确认平均月支出统计**
 > - 「检查更新」后版本号 = 本轮 commit 短 hash（不带 `-dirty`）；报表→「趋势」→「近12个月支出趋势」图例下方应出现「近12个月平均月支出 ¥X」与公式行，金额 ≈ 12 个月全部支出之和 ÷ 12，且等于月均日常消费 + 月均其他支出。
