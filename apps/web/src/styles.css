@@ -5583,6 +5583,22 @@ button.insight-card {
   bottom: -0.78rem;
 }
 
+/* 支出目标线：只画在「近12个月支出趋势」上，用紫色和参考线区分，其余结构同参考线 */
+.trend-target-mark {
+  position: absolute;
+  top: -0.5rem;
+  bottom: -0.5rem;
+  width: 0;
+  border-left: 2px dashed #8a5fb0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.trend-row.active .trend-target-mark {
+  top: -0.78rem;
+  bottom: -0.78rem;
+}
+
 .floating,
 .floating-form {
   position: fixed;

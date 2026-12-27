@@ -460,3 +460,28 @@ export function saveTrendReferenceCents(cents: number) {
     // 隐私模式 / 存储不可用时静默降级：本会话内 React 状态仍然生效
   }
 }
+
+/* ==================== 趋势图支出目标线（近12个月支出趋势专用，本机设置） ==================== */
+const TREND_TARGET_KEY = "ledger-trend-target-cents";
+
+/** 读取支出目标金额（分）。只接受非负有限数；0 = 不画目标线。 */
+export function loadTrendTargetCents() {
+  try {
+    const raw = localStorage.getItem(TREND_TARGET_KEY);
+    if (raw === null || raw === "") return 0;
+    const cents = Number(raw);
+    return Number.isFinite(cents) && cents > 0 ? Math.round(cents) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** 保存支出目标金额（分）。非正数直接清掉，避免留一条 0 元线。 */
+export function saveTrendTargetCents(cents: number) {
+  try {
+    if (!Number.isFinite(cents) || cents <= 0) localStorage.removeItem(TREND_TARGET_KEY);
+    else localStorage.setItem(TREND_TARGET_KEY, String(Math.round(cents)));
+  } catch {
+    // 隐私模式 / 存储不可用时静默降级：本会话内 React 状态仍然生效
+  }
+}

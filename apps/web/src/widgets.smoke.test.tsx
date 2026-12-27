@@ -46,6 +46,8 @@ import {
   resolveImportedCategoryNames,
   loadTrendReferenceCents,
   saveTrendReferenceCents,
+  loadTrendTargetCents,
+  saveTrendTargetCents,
   otherExpenseCategoryBreakdown,
   splitExpenseTrendByPeriod,
   entryChunkFromIndexHtml,
@@ -1024,5 +1026,43 @@ describe("近12个月平均月支出（2026-11-28）", () => {
     // 只挂在总支出面板，消费面板不能被塞进「支出」口径
     const block = app.slice(app.indexOf("title=\"近12个月支出趋势\""), app.indexOf("/>", app.indexOf("title=\"近12个月支出趋势\"")));
     expect(block).toContain("monthlyAverage={totalMonthlyAverage}");
+  });
+
+  it("消费面板同样展示平均月支出，数值只按日常消费月均", () => {
+    const app = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
+    expect(app).toContain("const dailyMonthlyAverage = averageExpenseTrendCents(dailyTrendData.map((item) => ({ expense: item.expense })));");
+    expect(app).toContain("monthlyAverage={dailyMonthlyAverage}");
+    const block = app.slice(app.indexOf("title={period === \"month\" ? \"近12个月消费趋势\""), app.indexOf("/>", app.indexOf("title={period === \"month\" ? \"近12个月消费趋势\"")));
+    expect(block).toContain("monthlyAverage={dailyMonthlyAverage}");
+  });
+});
+
+describe("趋势图支出目标金额本机存取（2026-12-27）", () => {
+  it("按分保存与读取，清空后不再有目标线", () => {
+    saveTrendTargetCents(23456);
+    expect(localStorage.getItem("ledger-trend-target-cents")).toBe("23456");
+    expect(loadTrendTargetCents()).toBe(23456);
+    saveTrendTargetCents(0);
+    expect(localStorage.getItem("ledger-trend-target-cents")).toBeNull();
+    expect(loadTrendTargetCents()).toBe(0);
+  });
+
+  it("脏数据一律当作未设置，不会画出 0 元线", () => {
+    localStorage.setItem("ledger-trend-target-cents", "-100");
+    expect(loadTrendTargetCents()).toBe(0);
+    localStorage.setItem("ledger-trend-target-cents", "abc");
+    expect(loadTrendTargetCents()).toBe(0);
+    saveTrendTargetCents(Number.NaN);
+    expect(localStorage.getItem("ledger-trend-target-cents")).toBeNull();
+  });
+
+  it("支出目标只传给近12个月支出趋势，紫色虚线样式存在", () => {
+    const app = readFileSync(new URL("./App.tsx", import.meta.url), "utf8");
+    expect(app.match(/targetCents=\{trendTargetCents\}/g) ?? []).toHaveLength(1);
+    const block = app.slice(app.indexOf("title=\"近12个月支出趋势\""), app.indexOf("/>", app.indexOf("title=\"近12个月支出趋势\"")));
+    expect(block).toContain("targetCents={trendTargetCents}");
+    expect(app).toContain("className=\"trend-target-mark\"");
+    const css = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
+    expect(css).toMatch(/\.trend-target-mark\s*\{[^}]*border-left:\s*2px dashed #8a5fb0/);
   });
 });

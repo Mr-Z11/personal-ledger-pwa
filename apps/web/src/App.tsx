@@ -183,8 +183,10 @@ import {
   markPurged,
   averageExpenseTrendCents,
   loadTrendReferenceCents,
+  loadTrendTargetCents,
   offsetMonthKey,
   saveTrendReferenceCents,
+  saveTrendTargetCents,
   otherExpenseCategoryBreakdown,
   percentDelta,
   previousMonthKeys,
@@ -4684,6 +4686,15 @@ function Reports({ transactions, accounts, categories, budgets, analysisNotes, o
   useEffect(() => {
     saveTrendReferenceCents(trendReferenceCents);
   }, [trendReferenceCents]);
+  /** 支出目标金额（元输入 / 分存储）：只画在「近12个月支出趋势」上 */
+  const [trendTargetInput, setTrendTargetInput] = useState(() => {
+    const cents = loadTrendTargetCents();
+    return cents > 0 ? centsToYuan(cents) : "";
+  });
+  const trendTargetCents = Math.max(0, Math.round((Number.parseFloat(trendTargetInput) || 0) * 100));
+  useEffect(() => {
+    saveTrendTargetCents(trendTargetCents);
+  }, [trendTargetCents]);
   const [reportSubStack, setReportSubStack] = useState<ReportSubPage[]>([]);
   const reportSub = reportSubStack.length > 0 ? reportSubStack[reportSubStack.length - 1] : null;
   /** 每进一层子页记一次「进来时的滚动量」，返回时原样还回去。
@@ -4903,8 +4914,9 @@ function Reports({ transactions, accounts, categories, budgets, analysisNotes, o
   }, [selectedTotalTrendPeriod, transactions, categories]);
   const totalDailyAverage = averageExpenseTrendCents(totalExpenseTrendData.map((item) => ({ expense: item.daily })));
   const totalOtherAverage = averageExpenseTrendCents(totalExpenseTrendData.map((item) => ({ expense: item.other })));
-  /** 近12个月平均月支出：月均日常消费 + 月均其他支出，保证明细相加等于总额 */
+  /** 平均月支出：总支出面板 = 月均日常 + 月均其他；消费面板只算日常消费月均，两边同一算法 */
   const totalMonthlyAverage = totalDailyAverage + totalOtherAverage;
+  const dailyMonthlyAverage = averageExpenseTrendCents(dailyTrendData.map((item) => ({ expense: item.expense })));
   const recentExpenseAverage = Math.round(dailyTrendData.slice(-3).reduce((sum, item) => sum + item.expense, 0) / 3);
   const dailyTrendStart = dailyTrendData[0]?.period ?? periodKey;
   const dailyTrendEnd = dailyTrendData[dailyTrendData.length - 1]?.period ?? periodKey;
@@ -5748,6 +5760,23 @@ function Reports({ transactions, accounts, categories, budgets, analysisNotes, o
                 </span>
                 <em>留空则隐藏；两张趋势图按同一金额画竖直虚线</em>
               </div>
+              <div className="trend-reference-setting">
+                <label htmlFor="trend-target-input">支出目标金额</label>
+                <span className="trend-reference-field">
+                  <input
+                    id="trend-target-input"
+                    inputMode="decimal"
+                    min={0}
+                    onChange={(event) => setTrendTargetInput(event.target.value)}
+                    placeholder="未设置"
+                    step="0.01"
+                    type="number"
+                    value={trendTargetInput}
+                  />
+                  <span>元</span>
+                </span>
+                <em>留空则隐藏；只画在近12个月支出趋势上（紫色虚线）</em>
+              </div>
               <TrendFoldPanel
                 title={period === "month" ? "近12个月消费趋势" : "近6年消费趋势"}
                 rangeLabel={dailyTrendRangeLabel}
@@ -5757,6 +5786,9 @@ function Reports({ transactions, accounts, categories, budgets, analysisNotes, o
                 selectedIndex={selectedTrendIndex}
                 onSelect={setSelectedTrendIndex}
                 colorOffset={0}
+                averageLabel={period === "month" ? "近12个月平均月支出" : "近6年平均年支出"}
+                averageNote={`= 月均日常消费 ¥${centsToYuan(dailyMonthlyAverage)}`}
+                monthlyAverage={dailyMonthlyAverage}
                 referenceCents={trendReferenceCents}
                 defaultOpen
               />
@@ -5775,6 +5807,7 @@ function Reports({ transactions, accounts, categories, budgets, analysisNotes, o
                 averageOther={totalOtherAverage}
                 monthlyAverage={totalMonthlyAverage}
                 referenceCents={trendReferenceCents}
+                targetCents={trendTargetCents}
                 defaultOpen
               />
             </div>
@@ -5954,7 +5987,7 @@ type TrendPoint = {
   other?: number;
 };
 
-function TrendFoldPanel({ title, rangeLabel, legendLabel, data, periodKind, selectedIndex, onSelect, colorOffset = 0, totalMode = false, otherBreakdown = [], averageDaily = 0, averageOther = 0, monthlyAverage, referenceCents = 0, defaultOpen = false }: {
+function TrendFoldPanel({ title, rangeLabel, legendLabel, data, periodKind, selectedIndex, onSelect, colorOffset = 0, totalMode = false, otherBreakdown = [], averageDaily = 0, averageOther = 0, averageLabel = "近12个月平均月支出", averageNote, monthlyAverage, referenceCents = 0, targetCents = 0, defaultOpen = false }: {
   title: string;
   rangeLabel: string;
   legendLabel: string;
@@ -5967,18 +6000,23 @@ function TrendFoldPanel({ title, rangeLabel, legendLabel, data, periodKind, sele
   otherBreakdown?: { name: string; value: number }[];
   averageDaily?: number;
   averageOther?: number;
+  averageLabel?: string;
+  averageNote?: string;
   monthlyAverage?: number;
   referenceCents?: number;
+  targetCents?: number;
   defaultOpen?: boolean;
 }) {
   const maxTrend = Math.max(1, ...data.map((entry) => entry.expense));
   const referenceWidth = referenceCents > 0 ? Math.min(100, (referenceCents / maxTrend) * 100) : null;
+  const targetWidth = targetCents > 0 ? Math.min(100, (targetCents / maxTrend) * 100) : null;
   const activeTrendIndex = selectedIndex ?? data.length - 1;
   const selectedTrend = data[activeTrendIndex] ?? data[data.length - 1];
   const selectedTrendLabel = selectedTrend
     ? periodKind === "month" ? monthLabel(selectedTrend.period) : yearLabel(selectedTrend.period)
     : "暂无数据";
   const trendScopeLabel = totalMode ? "历史支出趋势" : periodKind === "month" ? "历史消费趋势" : "多年消费趋势";
+  const averageDetail = averageNote ?? `= 月均日常消费 ¥${centsToYuan(averageDaily)} + 月均其他支出 ¥${centsToYuan(averageOther)}`;
 
   return (
     <details className={`panel chart-panel trend-panel trend-fold-panel ${totalMode ? "total-trend-panel" : "daily-trend-panel"}`} open={defaultOpen}>
@@ -6005,13 +6043,13 @@ function TrendFoldPanel({ title, rangeLabel, legendLabel, data, periodKind, sele
           ) : (
             <span><i className="legend trend-swatch" />{legendLabel}</span>
           )}
-          <em>{periodKind === "month" ? "按月查看" : "按年查看"}{referenceWidth !== null ? ` · 参考线 ¥${centsToYuan(referenceCents)}` : ""}</em>
+          <em>{periodKind === "month" ? "按月查看" : "按年查看"}{referenceWidth !== null ? ` · 参考线 ¥${centsToYuan(referenceCents)}` : ""}{targetWidth !== null ? ` · 支出目标 ¥${centsToYuan(targetCents)}` : ""}</em>
         </div>
         {monthlyAverage !== undefined && (
           <div className="trend-monthly-average">
-            <span>近12个月平均月支出</span>
+            <span>{averageLabel}</span>
             <strong>¥{centsToYuan(monthlyAverage)}</strong>
-            <em>= 月均日常消费 ¥{centsToYuan(averageDaily)} + 月均其他支出 ¥{centsToYuan(averageOther)}</em>
+            <em>{averageDetail}</em>
           </div>
         )}
         <div className="trend-selected" key={selectedTrend?.period ?? "empty"}>
@@ -6112,6 +6150,13 @@ function TrendFoldPanel({ title, rangeLabel, legendLabel, data, periodKind, sele
                       aria-hidden="true"
                       className="trend-reference-mark"
                       style={{ left: `${referenceWidth}%` } as CSSProperties}
+                    />
+                  )}
+                  {targetWidth !== null && (
+                    <i
+                      aria-hidden="true"
+                      className="trend-target-mark"
+                      style={{ left: `${targetWidth}%` } as CSSProperties}
                     />
                   )}
                   {isActive && (
