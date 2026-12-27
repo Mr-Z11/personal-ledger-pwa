@@ -5,7 +5,14 @@
 
 ## 1. 当前状态（2026-12-07）
 
-> **交接快照（2026-12-12 20:5x，下一会话从这里开始）**
+> **交接快照（2026-12-27，最新，下一会话从这里开始）**
+> - **【最新】报表-趋势：新增「支出目标金额」线 + 消费趋势补齐平均月支出**（commit `ca89b57`）：
+>   - 趋势签阈值区变成两个紧凑输入框：「参考线（日常消费金额）」维持原样两张图共用；新增「支出目标金额」只画在「近12个月支出趋势」面板上，紫色虚线，与深色参考线区分，图例尾巴同时写「参考线 ¥X · 支出目标 ¥Y」。
+>   - 「近12个月消费趋势」面板新增 `.trend-monthly-average` 块（与支出面板同一个组件）：月视图写「近12个月平均月支出 / = 月均日常消费 ¥X」，年视图写「近6年平均年支出」。
+>   - `utils.ts` 新增 `loadTrendTargetCents()` / `saveTrendTargetCents()`，localStorage 键 `ledger-trend-target-cents`，与参考线同规则（分存储、非正数/脏数据视为未设置）。
+>   - 验证：全仓 typecheck 通过、web 单测 78/78（新增 4 条）；浏览器探针 `/tmp/trend-target-verify.mjs` 18/18（两张输入框、平均月支出 ¥2550/¥3050、目标线仅支出面板 12 条、参考线 32.26%/27.78%、目标线 83.33%、刷新保留、390px 无溢出、零 pageerror），截图 `/tmp/trend-target-verify.png` 视觉复核两条线可区分。**真机待确认**：iOS 上紫色虚线与双色柱对比度、两个输入框在窄屏的排布。
+>
+> **交接快照（2026-12-12 20:5x，上一轮）**
 > - **【最新】2026-12-12「流水标题：有备注显示备注，无备注显示分类」**（`git log -1`，已提交推送，dist 已按新 commit 干净重建部署到 local 栈）：用户反馈流水里只看到商户名/分类、备注不显示。只改源文件 `apps/web/src/App.tsx` 三处标题逻辑：① 主列表 `TransactionRows`（L3071 起，`note.trim() || categories.name || type`，副标题 meta 仅在有备注时才附分类、避免主标题=分类时重复）；② `transactionTitle()`（L3137，供详情抽屉 + 流水操作弹窗，`note.trim() || categoryPath || type`）；③ 回收站行（L6172，`note.trim() || category.name || type`）。**商户名不再占流水列表主标题**（详情抽屉/编辑页仍有「商户」字段），widgets.tsx 的大额支出分组与搜索明细本就并列商户+备注，未动。
 >   - 验证：typecheck（api+web）+ 74 单测全绿；build 通过（新入口 `index-CYEYy64t.js`，服务端已返回该 chunk）；浏览器探针 `/tmp/ledger-title-verify2.mjs`（local-preview token + IndexedDB 注入 3 条流水：有备注+商户 / 仅商户 / 都空，展开按日折叠读 `.row-main strong`）3/3 符合：备注「给儿子买球鞋」→ 显示备注且副标题带分类；仅商户「京东」→ 显示分类甲、副标题不重复；都空 → 显示分类甲。零 pageerror。
 >   - 发布状态（2026-12-18 收尾）：全仓 typecheck + 测试全绿（web 74 / api 16）；先 commit 再干净重建 dist（版本号 = 新 commit 短 hash，不带 `-dirty`），推送走 `scripts/api-push-main.py`，`/api/health` 正常，`api-local` 无改动未重启。**真机待确认**：iOS「检查更新」拿新版本后流水页标题显示。
@@ -155,6 +162,7 @@
 
 | Commit | 内容 |
 |--------|------|
+| 2026-12-27 `ca89b57` | **趋势页新增「支出目标金额」参考线与消费趋势「平均月支出」**：`utils.ts` 新增 `load/saveTrendTargetCents()`（localStorage `ledger-trend-target-cents`，分存储、脏数据当未设置）；趋势签新增第二个输入框「支出目标金额」，只传给「近12个月支出趋势」面板（`targetCents`，紫色虚线 `.trend-target-mark`，图例写「支出目标 ¥X」）；「近12个月消费趋势」面板也显示平均月支出块（`dailyMonthlyAverage` = `averageExpenseTrendCents(dailyTrendData)`，年视图改「近6年平均年支出」）。验证：typecheck + 78 单测 + 浏览器探针 18/18（位置比例、目标线只在支出面板、刷新保留、390px 无溢出、零 pageerror），截图 `/tmp/trend-target-verify.png`。 |
 | 2026-12-07 `0226d85` | **保存条遮挡字段修复**：移动端 `.entry-actions` 常驻 static（不吸底，消除对时间/商户的遮挡）+ 保存/取消按钮 `onMouseDown` preventDefault（防止 blur 后导航浮出截走 click；收键盘延迟到 submit 内）。验证：typecheck + 74 单测 + 探针 9/9 + 负对照（无 preventDefault 时 `click → DIV.shell` 失败）。详见 §1 最新快照。 |
 | 2026-12-07 `0fb2dca` | **恢复时间/商户平铺字段（`474498c`）+ 修「键盘开着点保存无反应」**：删 keyboard-open 的 entry-actions static↔sticky 切换（mousedown 失焦 → 保存条弹回吸底跳位 → click 重定向，submit 不触发），常驻 sticky。验证：typecheck + 74 单测 + 探针 9/9 + 旧构建负对照（blur 前后按钮 557→557 不动 vs 新版跳 103px）。详见 §1 最新快照。 |
 | 2026-12-06 `086f3aa` | **记一笔删除时间/商户入口 + 打开 App 闪屏修复**：删 `entry-more` 折叠块（新记流水时间=保存时刻、商户空，编辑原值保留；**12/7 按用户澄清恢复为平铺字段**）；启动屏 bootPulse、超限遮罩 fade/pop、蓄水池两条无限水波全部改静态/瞬时（iOS 启动窗口合成层重栅格化三个来源）。验证：typecheck + 74 单测 + 探针 14 项 + 旧构建负对照（394 溢出为既有现象）。详见 §1 上一轮快照。 |
